@@ -173,35 +173,40 @@ describe('PollsService', () => {
 
       const result = await service.votePoll(pollId, option);
 
-      expect(result).toBeDefined();
-      expect(result.id).toBe(pollId);
-      expect(result.options.find(opt => opt.option === option)?.votes).toBe(1);
+      expect(result.success).toBe(true);
+      expect(result.poll).toBeDefined();
+      expect(result.poll!.id).toBe(pollId);
+      expect(result.poll!.options.find(opt => opt.option === option)?.votes).toBe(1);
       expect(pollOptionRepository.update).toHaveBeenCalledWith(
         { id: '1-react' },
         { votes: 1 }
       );
     });
 
-    it('should throw NotFoundException for non-existent poll', async () => {
+    it('should return error for non-existent poll', async () => {
       pollRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.votePoll('non-existent', 'Some Option')).rejects.toThrow(NotFoundException);
+      const result = await service.votePoll('non-existent', 'Some Option');
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Poll not found');
     });
 
-    it('should throw BadRequestException for invalid option', async () => {
-      const mockPoll = {
+    it('should return error for invalid option', async () => {
+      const mockPoll: any = {
         id: '1',
         name: 'Test Poll',
         createdAt: new Date(),
         ended: false,
-        options: [
-          { id: '1-opt1', pollId: '1', option: 'Option 1', votes: 0 },
-        ],
+        options: [{ id: '1-opt1', pollId: '1', option: 'Option 1', votes: 0, poll: {} }],
       };
 
-      pollRepository.findOne.mockResolvedValue(mockPoll as any);
+      pollRepository.findOne.mockResolvedValue(mockPoll);
 
-      await expect(service.votePoll('1', 'Invalid Option')).rejects.toThrow(BadRequestException);
+      const result = await service.votePoll('1', 'Invalid Option');
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Invalid option');
     });
   });
 });

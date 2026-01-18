@@ -4,6 +4,7 @@ import {
   EventPublisher,
   ICommandHandler,
 } from "@nestjs/cqrs";
+import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { PollsService } from "../../polls.service";
 import { VotePollCommand } from "./vote-poll.command";
 import { PollVotedEvent } from "./poll-votes.event";
@@ -19,7 +20,17 @@ export class VotePollHandler extends AggregateRoot implements ICommandHandler<Vo
   }
 
   async execute(command: VotePollCommand): Promise<void> {
-    this.pollsService.votePoll(command.pollId, command.option);
+    const result = await this.pollsService.votePoll(command.pollId, command.option);
+
+    if (!result.success) {
+      if (result.error === "Poll not found") {
+        throw new NotFoundException(result.error);
+      } else if (result.error === "Invalid option") {
+        throw new BadRequestException(result.error);
+      } else {
+        throw new BadRequestException(result.error || "Vote failed");
+      }
+    }
 
     this.apply(new PollVotedEvent(command.pollId));
     this.commit();

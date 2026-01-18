@@ -71,24 +71,32 @@ export class PollsService {
     });
   }
 
-  async votePoll(pollId: string, option: string): Promise<Poll> {
-    const poll = await this.findPollById(pollId);
-    if (!poll) throw new NotFoundException("Poll not found");
+  async votePoll(pollId: string, option: string): Promise<{ success: boolean; poll?: Poll; error?: string }> {
+    try {
+      const poll = await this.findPollById(pollId);
+      if (!poll) {
+        return { success: false, error: "Poll not found" };
+      }
 
-    const pollOption = poll.options.find((o) => o.option === option);
-    if (!pollOption) throw new BadRequestException("Invalid option");
+      const pollOption = poll.options.find((o) => o.option === option);
+      if (!pollOption) {
+        return { success: false, error: "Invalid option" };
+      }
 
-    // Update the vote count
-    await this.pollOptionRepository.update(
-      { id: pollOption.id },
-      { votes: pollOption.votes + 1 }
-    );
+      // Update the vote count
+      await this.pollOptionRepository.update(
+        { id: pollOption.id },
+        { votes: pollOption.votes + 1 }
+      );
 
-    // Return the updated poll
-    const updatedPoll = await this.findPollById(pollId);
-    if (!updatedPoll) {
-      throw new Error('Failed to retrieve updated poll');
+      // Return the updated poll
+      const updatedPoll = await this.findPollById(pollId);
+      if (!updatedPoll) {
+        return { success: false, error: "Failed to retrieve updated poll" };
+      }
+      return { success: true, poll: updatedPoll };
+    } catch (error) {
+      return { success: false, error: "Database error" };
     }
-    return updatedPoll;
   }
 }

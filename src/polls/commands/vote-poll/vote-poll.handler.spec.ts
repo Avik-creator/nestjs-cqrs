@@ -4,7 +4,7 @@ import { VotePollCommand } from './vote-poll.command';
 import { PollsService } from '../../polls.service';
 import { EventPublisher } from '@nestjs/cqrs';
 import { PollVotedEvent } from './poll-votes.event';
-import { Poll } from '../../polls.interface';
+import { Poll } from '../../entities/poll.entity';
 
 describe('VotePollHandler', () => {
   let handler: VotePollHandler;
@@ -53,11 +53,20 @@ describe('VotePollHandler', () => {
         id: pollId,
         name: 'Test Poll',
         createdAt: new Date(),
-        options: [{ option: 'Test Option', votes: 1 }],
         ended: false,
+        options: [],
       };
 
-      pollsService.votePoll.mockReturnValue(mockPoll);
+      // Create proper PollOption entity with required properties
+      mockPoll.options = [{
+        id: `${pollId}-0`,
+        pollId: pollId,
+        option: 'Test Option',
+        votes: 1,
+        poll: mockPoll,
+      }];
+
+      pollsService.votePoll.mockResolvedValue({ success: true, poll: mockPoll });
 
       await handler.execute(command);
 
@@ -74,11 +83,20 @@ describe('VotePollHandler', () => {
         id: pollId,
         name: 'Specific Poll',
         createdAt: new Date(),
-        options: [{ option: 'Chosen Option', votes: 1 }],
         ended: false,
+        options: [],
       };
 
-      pollsService.votePoll.mockReturnValue(mockPoll);
+      // Create proper PollOption entity with required properties
+      mockPoll.options = [{
+        id: `${pollId}-0`,
+        pollId: pollId,
+        option: 'Chosen Option',
+        votes: 1,
+        poll: mockPoll,
+      }];
+
+      pollsService.votePoll.mockResolvedValue({ success: true, poll: mockPoll });
 
       // Spy on the commit method
       const commitSpy = jest.fn();
@@ -107,11 +125,20 @@ describe('VotePollHandler', () => {
           id: pollId,
           name: `Poll ${pollId}`,
           createdAt: new Date(),
-          options: [{ option, votes: 1 }],
           ended: false,
+          options: [],
         };
 
-        pollsService.votePoll.mockReturnValue(mockPoll);
+        // Create proper PollOption entity with required properties
+        mockPoll.options = [{
+          id: `${pollId}-0`,
+          pollId: pollId,
+          option: option,
+          votes: 1,
+          poll: mockPoll,
+        }];
+
+        pollsService.votePoll.mockResolvedValue({ success: true, poll: mockPoll });
 
         await handler.execute(command);
 
