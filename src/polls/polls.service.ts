@@ -1,39 +1,86 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { Poll } from "./polls.interface";
+import { InjectRepository } from "@nestjs/typeorm";
+import { Repository } from "typeorm";
+import { Poll } from "./entities/poll.entity";
+import { PollOption } from "./entities/poll-option.entity";
 
 @Injectable()
 export class PollsService {
-  private polls: Poll[] = [
-    {
-      id: "1",
-      name: "favorite frontend framework?",
-      createdAt: new Date(),
-      options: [
-        { option: "Angular", votes: 0 },
-        { option: "Vue", votes: 0 },
-        { option: "React", votes: 0 },
-      ],
-      ended: false,
-    },
-  ];
+  constructor(
+    @InjectRepository(Poll)
+    private pollRepository: Repository<Poll>,
+    @InjectRepository(PollOption)
+    private pollOptionRepository: Repository<PollOption>,
+  ) {}
 
-  savePoll(poll: Poll): Poll {
-    this.polls.push(poll);
-    return poll;
+  async onModuleInit() {
+    // Seed initial data
+    const existingPoll = await this.pollRepository.findOne({ where: { id: "1" } });
+    if (!existingPoll) {
+      const poll = this.pollRepository.create({
+        id: "1",
+        name: "favorite frontend framework?",
+        ended: false,
+      });
+
+      const savedPoll = await this.pollRepository.save(poll);
+
+      const options = [
+        { id: "1-angular", pollId: "1", option: "Angular", votes: 0 },
+        { id: "1-vue", pollId: "1", option: "Vue", votes: 0 },
+        { id: "1-react", pollId: "1", option: "React", votes: 0 },
+      ];
+
+      await this.pollOptionRepository.save(options);
+    }
   }
 
-  findPollById(id: string): Poll | undefined {
-    return this.polls.find((p) => p.id === id);
+  async savePoll(pollData: { id: string; name: string; options: string[]; ended?: boolean }): Promise<Poll> {
+    const poll = this.pollRepository.create({
+      id: pollData.id,
+      name: pollData.name,
+      ended: pollData.ended || false,
+    });
+
+    const savedPoll = await this.pollRepository.save(poll);
+
+    // Create poll options
+    const options = pollData.options.map((option, index) =>
+      this.pollOptionRepository.create({
+        id: `${pollData.id}-${index}`,
+        pollId: pollData.id,
+        option,
+        votes: 0,
+      })
+    );
+
+    await this.pollOptionRepository.save(options);
+
+    // Load the poll with options
+    return this.findPollById(pollData.id);
   }
 
-  votePoll(pollId: string, option: string): Poll {
-    const poll = this.findPollById(pollId);
+  async findPollById(id: string): Promise<Poll | null> {
+    return this.pollRepository.findOne({
+      where: { id },
+      relations: ['options'],
+    });
+  }
+
+  async votePoll(pollId: string, option: string): Promise<Poll> {
+    const poll = await this.findPollById(pollId);
     if (!poll) throw new NotFoundException("Poll not found");
 
-    const opt = poll.options.find((o) => o.option === option);
-    if (!opt) throw new BadRequestException("Invalid option");
+    const pollOption = poll.options.find((o) => o.option === option);
+    if (!pollOption) throw new BadRequestException("Invalid option");
 
-    opt.votes++;
-    return poll;
+    // Update the vote count
+    await this.pollOptionRepository.update(
+      { id: pollOption.id },
+      { votes: pollOption.votes + 1 }
+    );
+
+    // Return the updated poll
+    return this.findPollById(pollId);
   }
 }

@@ -1,17 +1,46 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { PollsService } from './polls.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { Poll } from './polls.interface';
+import { Poll } from './entities/poll.entity';
+import { PollOption } from './entities/poll-option.entity';
 
 describe('PollsService', () => {
   let service: PollsService;
+  let pollRepository: jest.Mocked<Repository<Poll>>;
+  let pollOptionRepository: jest.Mocked<Repository<PollOption>>;
 
   beforeEach(async () => {
+    const mockPollRepository = {
+      create: jest.fn(),
+      save: jest.fn(),
+      findOne: jest.fn(),
+    };
+
+    const mockPollOptionRepository = {
+      create: jest.fn(),
+      save: jest.fn(),
+      update: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
-      providers: [PollsService],
+      providers: [
+        PollsService,
+        {
+          provide: getRepositoryToken(Poll),
+          useValue: mockPollRepository,
+        },
+        {
+          provide: getRepositoryToken(PollOption),
+          useValue: mockPollOptionRepository,
+        },
+      ],
     }).compile();
 
     service = module.get<PollsService>(PollsService);
+    pollRepository = module.get(getRepositoryToken(Poll));
+    pollOptionRepository = module.get(getRepositoryToken(PollOption));
   });
 
   it('should be defined', () => {
@@ -19,128 +48,146 @@ describe('PollsService', () => {
   });
 
   describe('findPollById', () => {
-    it('should return the poll with the given id', () => {
-      const result = service.findPollById('1');
+    it('should return the poll with the given id', async () => {
+      const mockPoll = {
+        id: '1',
+        name: 'favorite frontend framework?',
+        createdAt: new Date(),
+        ended: false,
+        options: [
+          { id: '1-angular', pollId: '1', option: 'Angular', votes: 0 },
+          { id: '1-vue', pollId: '1', option: 'Vue', votes: 0 },
+          { id: '1-react', pollId: '1', option: 'React', votes: 0 },
+        ],
+      };
+
+      pollRepository.findOne.mockResolvedValue(mockPoll);
+
+      const result = await service.findPollById('1');
+
       expect(result).toBeDefined();
       expect(result?.id).toBe('1');
       expect(result?.name).toBe('favorite frontend framework?');
+      expect(pollRepository.findOne).toHaveBeenCalledWith({
+        where: { id: '1' },
+        relations: ['options'],
+      });
     });
 
-    it('should return undefined for non-existent poll', () => {
-      const result = service.findPollById('non-existent');
-      expect(result).toBeUndefined();
+    it('should return null for non-existent poll', async () => {
+      pollRepository.findOne.mockResolvedValue(null);
+
+      const result = await service.findPollById('non-existent');
+      expect(result).toBeNull();
     });
   });
 
   describe('savePoll', () => {
-    it('should save a poll and return it', () => {
-      const newPoll: Poll = {
+    it('should save a poll and return it', async () => {
+      const pollData = {
+        id: 'test-id',
+        name: 'Test Poll',
+        options: ['Option 1', 'Option 2'],
+        ended: false,
+      };
+
+      const mockSavedPoll = {
         id: 'test-id',
         name: 'Test Poll',
         createdAt: new Date(),
-        options: [
-          { option: 'Option 1', votes: 0 },
-          { option: 'Option 2', votes: 0 },
-        ],
         ended: false,
       };
 
-      const result = service.savePoll(newPoll);
+      const mockSavedOptions = [
+        { id: 'test-id-0', pollId: 'test-id', option: 'Option 1', votes: 0 },
+        { id: 'test-id-1', pollId: 'test-id', option: 'Option 2', votes: 0 },
+      ];
 
-      expect(result).toBe(newPoll);
-
-      // Verify it was actually saved
-      const retrieved = service.findPollById('test-id');
-      expect(retrieved).toBe(newPoll);
-    });
-
-    it('should add poll to the polls array', () => {
-      const initialLength = service['polls'].length;
-
-      const newPoll: Poll = {
-        id: 'test-id-2',
-        name: 'Test Poll 2',
-        createdAt: new Date(),
-        options: [{ option: 'Option 1', votes: 0 }],
-        ended: false,
+      const mockPollWithOptions = {
+        ...mockSavedPoll,
+        options: mockSavedOptions,
       };
 
-      service.savePoll(newPoll);
+      pollRepository.create.mockReturnValue(mockSavedPoll);
+      pollRepository.save.mockResolvedValue(mockSavedPoll);
+      pollOptionRepository.create.mockImplementation((data) => data as any);
+      pollOptionRepository.save.mockResolvedValue(mockSavedOptions as any);
+      pollRepository.findOne.mockResolvedValue(mockPollWithOptions);
 
-      expect(service['polls']).toHaveLength(initialLength + 1);
+      const result = await service.savePoll(pollData);
+
+      expect(result).toEqual(mockPollWithOptions);
+      expect(pollRepository.create).toHaveBeenCalledWith({
+        id: 'test-id',
+        name: 'Test Poll',
+        ended: false,
+      });
+      expect(pollOptionRepository.create).toHaveBeenCalledTimes(2);
     });
   });
 
   describe('votePoll', () => {
-    it('should increment vote count for valid poll and option', () => {
+    it('should increment vote count for valid poll and option', async () => {
       const pollId = '1';
       const option = 'React';
 
-      const result = service.votePoll(pollId, option);
+      const mockPoll = {
+        id: '1',
+        name: 'favorite frontend framework?',
+        createdAt: new Date(),
+        ended: false,
+        options: [
+          { id: '1-angular', pollId: '1', option: 'Angular', votes: 0 },
+          { id: '1-vue', pollId: '1', option: 'Vue', votes: 0 },
+          { id: '1-react', pollId: '1', option: 'React', votes: 0 },
+        ],
+      };
+
+      const updatedPoll = {
+        ...mockPoll,
+        options: [
+          { id: '1-angular', pollId: '1', option: 'Angular', votes: 0 },
+          { id: '1-vue', pollId: '1', option: 'Vue', votes: 0 },
+          { id: '1-react', pollId: '1', option: 'React', votes: 1 },
+        ],
+      };
+
+      // First call to find the poll
+      pollRepository.findOne.mockResolvedValueOnce(mockPoll);
+      // Second call to return the updated poll
+      pollRepository.findOne.mockResolvedValueOnce(updatedPoll);
+
+      const result = await service.votePoll(pollId, option);
 
       expect(result).toBeDefined();
       expect(result.id).toBe(pollId);
-
-      const votedOption = result.options.find(opt => opt.option === option);
-      expect(votedOption?.votes).toBe(1);
+      expect(result.options.find(opt => opt.option === option)?.votes).toBe(1);
+      expect(pollOptionRepository.update).toHaveBeenCalledWith(
+        { id: '1-react' },
+        { votes: 1 }
+      );
     });
 
-    it('should throw NotFoundException for non-existent poll', () => {
-      expect(() => {
-        service.votePoll('non-existent', 'Some Option');
-      }).toThrow(NotFoundException);
+    it('should throw NotFoundException for non-existent poll', async () => {
+      pollRepository.findOne.mockResolvedValue(null);
+
+      await expect(service.votePoll('non-existent', 'Some Option')).rejects.toThrow(NotFoundException);
     });
 
-    it('should throw BadRequestException for invalid option', () => {
-      expect(() => {
-        service.votePoll('1', 'Invalid Option');
-      }).toThrow(BadRequestException);
-    });
+    it('should throw BadRequestException for invalid option', async () => {
+      const mockPoll = {
+        id: '1',
+        name: 'Test Poll',
+        createdAt: new Date(),
+        ended: false,
+        options: [
+          { id: '1-opt1', pollId: '1', option: 'Option 1', votes: 0 },
+        ],
+      };
 
-    it('should handle multiple votes on the same option', () => {
-      const pollId = '1';
-      const option = 'Vue';
+      pollRepository.findOne.mockResolvedValue(mockPoll);
 
-      service.votePoll(pollId, option);
-      service.votePoll(pollId, option);
-
-      const poll = service.findPollById(pollId);
-      const votedOption = poll?.options.find(opt => opt.option === option);
-      expect(votedOption?.votes).toBe(2);
-    });
-
-    it('should handle votes on different options', () => {
-      const pollId = '1';
-
-      service.votePoll(pollId, 'Angular');
-      service.votePoll(pollId, 'React');
-
-      const poll = service.findPollById(pollId);
-      const angularOption = poll?.options.find(opt => opt.option === 'Angular');
-      const reactOption = poll?.options.find(opt => opt.option === 'React');
-
-      expect(angularOption?.votes).toBe(1);
-      expect(reactOption?.votes).toBe(1);
-    });
-  });
-
-  describe('initial data', () => {
-    it('should have one default poll', () => {
-      const polls = service['polls'];
-      expect(polls).toHaveLength(1);
-      expect(polls[0].id).toBe('1');
-      expect(polls[0].name).toBe('favorite frontend framework?');
-      expect(polls[0].options).toHaveLength(3);
-      expect(polls[0].ended).toBe(false);
-    });
-
-    it('should have correct default poll options', () => {
-      const poll = service.findPollById('1');
-      expect(poll?.options).toEqual([
-        { option: 'Angular', votes: 0 },
-        { option: 'Vue', votes: 0 },
-        { option: 'React', votes: 0 },
-      ]);
+      await expect(service.votePoll('1', 'Invalid Option')).rejects.toThrow(BadRequestException);
     });
   });
 });

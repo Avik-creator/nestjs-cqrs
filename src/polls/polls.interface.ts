@@ -1,4 +1,6 @@
 export interface PollOption {
+  id: string;
+  pollId: string;
   option: string;
   votes: number;
 }
