@@ -64,33 +64,24 @@ describe('CreatePollHandler', () => {
         name: 'Test Poll',
         createdAt: new Date(),
         options: [
-          { option: 'Option 1', votes: 0 },
-          { option: 'Option 2', votes: 0 },
-          { option: 'Option 3', votes: 0 },
+          { id: '550e8400-e29b-41d4-a716-446655440000-0', pollId: '550e8400-e29b-41d4-a716-446655440000', option: 'Option 1', votes: 0 },
+          { id: '550e8400-e29b-41d4-a716-446655440000-1', pollId: '550e8400-e29b-41d4-a716-446655440000', option: 'Option 2', votes: 0 },
+          { id: '550e8400-e29b-41d4-a716-446655440000-2', pollId: '550e8400-e29b-41d4-a716-446655440000', option: 'Option 3', votes: 0 },
         ],
         ended: false,
       };
 
-      pollsService.savePoll.mockReturnValue(mockPoll);
+      pollsService.savePoll.mockResolvedValue(mockPoll as any);
 
       const result = await handler.execute(command);
 
       expect(result).toEqual({ id: '550e8400-e29b-41d4-a716-446655440000' });
       expect(pollsService.savePoll).toHaveBeenCalledWith(
         expect.objectContaining({
-          name: 'Test Poll',
-          options: [
-            { option: 'Option 1', votes: 0 },
-            { option: 'Option 2', votes: 0 },
-            { option: 'Option 3', votes: 0 },
-          ],
-          ended: false,
-        })
-      );
-      expect(pollsService.savePoll).toHaveBeenCalledWith(
-        expect.objectContaining({
           id: expect.any(String),
-          createdAt: expect.any(Date),
+          name: 'Test Poll',
+          options: ['Option 1', 'Option 2', 'Option 3'],
+          ended: false,
         })
       );
     });
@@ -108,13 +99,13 @@ describe('CreatePollHandler', () => {
         name: 'Another Test Poll',
         createdAt: new Date(),
         options: [
-          { option: 'A', votes: 0 },
-          { option: 'B', votes: 0 },
+          { id: '550e8400-e29b-41d4-a716-446655440000-0', pollId: '550e8400-e29b-41d4-a716-446655440000', option: 'A', votes: 0 },
+          { id: '550e8400-e29b-41d4-a716-446655440000-1', pollId: '550e8400-e29b-41d4-a716-446655440000', option: 'B', votes: 0 },
         ],
         ended: false,
       };
 
-      pollsService.savePoll.mockReturnValue(mockPoll);
+      pollsService.savePoll.mockResolvedValue(mockPoll as any);
 
       await handler.execute(command);
 
@@ -135,18 +126,18 @@ describe('CreatePollHandler', () => {
         id: '550e8400-e29b-41d4-a716-446655440000',
         name: 'Single Option Poll',
         createdAt: new Date(),
-        options: [{ option: 'Only Option', votes: 0 }],
+        options: [{ id: '550e8400-e29b-41d4-a716-446655440000-0', pollId: '550e8400-e29b-41d4-a716-446655440000', option: 'Only Option', votes: 0 }],
         ended: false,
       };
 
-      pollsService.savePoll.mockReturnValue(mockPoll);
+      pollsService.savePoll.mockResolvedValue(mockPoll as any);
 
       const result = await handler.execute(command);
 
       expect(result).toEqual({ id: '550e8400-e29b-41d4-a716-446655440000' });
       expect(pollsService.savePoll).toHaveBeenCalledWith(
         expect.objectContaining({
-          options: [{ option: 'Only Option', votes: 0 }],
+          options: ['Only Option'],
         })
       );
     });
@@ -173,7 +164,7 @@ describe('CreatePollHandler', () => {
         id: '550e8400-e29b-41d4-a716-446655440001',
         name: 'Poll 1',
         createdAt: new Date(),
-        options: [{ option: 'Option A', votes: 0 }],
+        options: [{ id: '550e8400-e29b-41d4-a716-446655440001-0', pollId: '550e8400-e29b-41d4-a716-446655440001', option: 'Option A', votes: 0 }],
         ended: false,
       };
 
@@ -181,11 +172,11 @@ describe('CreatePollHandler', () => {
         id: '550e8400-e29b-41d4-a716-446655440002',
         name: 'Poll 2',
         createdAt: new Date(),
-        options: [{ option: 'Option B', votes: 0 }],
+        options: [{ id: '550e8400-e29b-41d4-a716-446655440002-0', pollId: '550e8400-e29b-41d4-a716-446655440002', option: 'Option B', votes: 0 }],
         ended: false,
       };
 
-      pollsService.savePoll.mockReturnValueOnce(mockPoll1).mockReturnValueOnce(mockPoll2);
+      pollsService.savePoll.mockResolvedValueOnce(mockPoll1 as any).mockResolvedValueOnce(mockPoll2 as any);
 
       const result1 = await handler.execute(command1);
       const result2 = await handler.execute(command2);

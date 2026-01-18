@@ -14,18 +14,17 @@ export class CreatePollHandler implements ICommandHandler<CreatePollCommand> {
   async execute(command: CreatePollCommand): Promise<{ id: string }> {
     const { name, options } = command.createPollDto;
 
-    const poll: Poll = {
-      id: crypto.randomUUID(),
+    const pollId = crypto.randomUUID();
+
+    await this.pollsService.savePoll({
+      id: pollId,
       name,
-      createdAt: new Date(),
-      options: options.map((o) => ({ option: o, votes: 0 })),
+      options,
       ended: false,
-    };
+    });
 
-    this.pollsService.savePoll(poll);
+    this.eventBus.publish(new PollCreatedEvent(pollId));
 
-    this.eventBus.publish(new PollCreatedEvent(poll.id));
-
-    return { id: poll.id };
+    return { id: pollId };
   }
 }

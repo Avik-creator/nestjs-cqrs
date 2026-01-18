@@ -11,7 +11,7 @@ export class PollsService {
     private pollRepository: Repository<Poll>,
     @InjectRepository(PollOption)
     private pollOptionRepository: Repository<PollOption>,
-  ) {}
+  ) { }
 
   async onModuleInit() {
     // Seed initial data
@@ -57,7 +57,11 @@ export class PollsService {
     await this.pollOptionRepository.save(options);
 
     // Load the poll with options
-    return this.findPollById(pollData.id);
+    const pollWithOptions = await this.findPollById(pollData.id);
+    if (!pollWithOptions) {
+      throw new Error('Failed to save poll');
+    }
+    return pollWithOptions;
   }
 
   async findPollById(id: string): Promise<Poll | null> {
@@ -81,6 +85,10 @@ export class PollsService {
     );
 
     // Return the updated poll
-    return this.findPollById(pollId);
+    const updatedPoll = await this.findPollById(pollId);
+    if (!updatedPoll) {
+      throw new Error('Failed to retrieve updated poll');
+    }
+    return updatedPoll;
   }
 }

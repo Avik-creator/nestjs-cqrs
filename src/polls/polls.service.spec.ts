@@ -49,17 +49,20 @@ describe('PollsService', () => {
 
   describe('findPollById', () => {
     it('should return the poll with the given id', async () => {
-      const mockPoll = {
+      const mockPoll: any = {
         id: '1',
         name: 'favorite frontend framework?',
         createdAt: new Date(),
         ended: false,
-        options: [
-          { id: '1-angular', pollId: '1', option: 'Angular', votes: 0 },
-          { id: '1-vue', pollId: '1', option: 'Vue', votes: 0 },
-          { id: '1-react', pollId: '1', option: 'React', votes: 0 },
-        ],
+        options: [],
       };
+
+      // Create options with proper poll reference
+      mockPoll.options = [
+        { id: '1-angular', pollId: '1', option: 'Angular', votes: 0, poll: mockPoll },
+        { id: '1-vue', pollId: '1', option: 'Vue', votes: 0, poll: mockPoll },
+        { id: '1-react', pollId: '1', option: 'React', votes: 0, poll: mockPoll },
+      ];
 
       pollRepository.findOne.mockResolvedValue(mockPoll);
 
@@ -96,22 +99,30 @@ describe('PollsService', () => {
         name: 'Test Poll',
         createdAt: new Date(),
         ended: false,
+        options: [],
       };
 
-      const mockSavedOptions = [
-        { id: 'test-id-0', pollId: 'test-id', option: 'Option 1', votes: 0 },
-        { id: 'test-id-1', pollId: 'test-id', option: 'Option 2', votes: 0 },
-      ];
-
-      const mockPollWithOptions = {
+      const mockPollWithOptions: any = {
         ...mockSavedPoll,
-        options: mockSavedOptions,
+        options: [],
       };
+
+      // Create options with proper poll reference
+      mockPollWithOptions.options = [
+        { id: 'test-id-0', pollId: 'test-id', option: 'Option 1', votes: 0, poll: mockPollWithOptions },
+        { id: 'test-id-1', pollId: 'test-id', option: 'Option 2', votes: 0, poll: mockPollWithOptions },
+      ];
 
       pollRepository.create.mockReturnValue(mockSavedPoll);
       pollRepository.save.mockResolvedValue(mockSavedPoll);
-      pollOptionRepository.create.mockImplementation((data) => data as any);
-      pollOptionRepository.save.mockResolvedValue(mockSavedOptions as any);
+      pollOptionRepository.create.mockImplementation((data: any) => ({
+        id: data.id || 'generated-id',
+        pollId: data.pollId,
+        option: data.option,
+        votes: data.votes || 0,
+        poll: mockPollWithOptions,
+      }));
+      pollOptionRepository.save.mockResolvedValue(mockPollWithOptions.options);
       pollRepository.findOne.mockResolvedValue(mockPollWithOptions);
 
       const result = await service.savePoll(pollData);
@@ -131,24 +142,27 @@ describe('PollsService', () => {
       const pollId = '1';
       const option = 'React';
 
-      const mockPoll = {
+      const mockPoll: any = {
         id: '1',
         name: 'favorite frontend framework?',
         createdAt: new Date(),
         ended: false,
-        options: [
-          { id: '1-angular', pollId: '1', option: 'Angular', votes: 0 },
-          { id: '1-vue', pollId: '1', option: 'Vue', votes: 0 },
-          { id: '1-react', pollId: '1', option: 'React', votes: 0 },
-        ],
+        options: [],
       };
 
-      const updatedPoll = {
+      // Create options with proper poll reference
+      mockPoll.options = [
+        { id: '1-angular', pollId: '1', option: 'Angular', votes: 0, poll: mockPoll },
+        { id: '1-vue', pollId: '1', option: 'Vue', votes: 0, poll: mockPoll },
+        { id: '1-react', pollId: '1', option: 'React', votes: 0, poll: mockPoll },
+      ];
+
+      const updatedPoll: any = {
         ...mockPoll,
         options: [
-          { id: '1-angular', pollId: '1', option: 'Angular', votes: 0 },
-          { id: '1-vue', pollId: '1', option: 'Vue', votes: 0 },
-          { id: '1-react', pollId: '1', option: 'React', votes: 1 },
+          { id: '1-angular', pollId: '1', option: 'Angular', votes: 0, poll: mockPoll },
+          { id: '1-vue', pollId: '1', option: 'Vue', votes: 0, poll: mockPoll },
+          { id: '1-react', pollId: '1', option: 'React', votes: 1, poll: mockPoll },
         ],
       };
 
@@ -185,7 +199,7 @@ describe('PollsService', () => {
         ],
       };
 
-      pollRepository.findOne.mockResolvedValue(mockPoll);
+      pollRepository.findOne.mockResolvedValue(mockPoll as any);
 
       await expect(service.votePoll('1', 'Invalid Option')).rejects.toThrow(BadRequestException);
     });
