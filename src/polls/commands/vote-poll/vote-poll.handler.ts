@@ -4,7 +4,7 @@ import {
   EventPublisher,
   ICommandHandler,
 } from "@nestjs/cqrs";
-import { PollsService } from "src/polls/polls.service";
+import { PollsService } from "../../polls.service";
 import { VotePollCommand } from "./vote-poll.command";
 import { PollVotedEvent } from "./poll-votes.event";
 

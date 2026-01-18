@@ -1,5 +1,5 @@
 import { Query } from "@nestjs/cqrs";
-import { Poll } from "src/polls/polls.interface";
+import { Poll } from "../../polls.interface";
 
 export class GetPollQuery extends Query<Poll> {
   constructor(public readonly id: string) {

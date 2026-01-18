@@ -1,8 +1,8 @@
 import { CommandHandler, EventBus, ICommandHandler } from "@nestjs/cqrs";
 import { CreatePollCommand } from "./create-poll.command";
-import { PollsService } from "src/polls/polls.service";
-import { Poll } from "src/polls/polls.interface";
-import { PollCreatedEvent } from "src/polls/events/poll-created/poll-created.event";
+import { PollsService } from "../../polls.service";
+import { Poll } from "../../polls.interface";
+import { PollCreatedEvent } from "../../events/poll-created/poll-created.event";
 
 @CommandHandler(CreatePollCommand)
 export class CreatePollHandler implements ICommandHandler<CreatePollCommand> {
