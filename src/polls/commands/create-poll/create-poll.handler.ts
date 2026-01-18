@@ -2,7 +2,7 @@ import { CommandHandler, EventBus, ICommandHandler } from "@nestjs/cqrs";
 import { CreatePollCommand } from "./create-poll.command";
 import { PollsService } from "src/polls/polls.service";
 import { Poll } from "src/polls/polls.interface";
-import { PollCreatedEvent } from "src/polls/events/poll-created.event";
+import { PollCreatedEvent } from "src/polls/events/poll-created/poll-created.event";
 
 @CommandHandler(CreatePollCommand)
 export class CreatePollHandler implements ICommandHandler<CreatePollCommand> {
@@ -12,7 +12,7 @@ export class CreatePollHandler implements ICommandHandler<CreatePollCommand> {
   ) { }
 
   async execute(command: CreatePollCommand): Promise<{ id: string }> {
-    const { name, options } = command.pollData;
+    const { name, options } = command.createPollDto;
 
     const poll: Poll = {
       id: crypto.randomUUID(),
